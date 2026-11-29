@@ -5,7 +5,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { SiteFooter } from "@/components/market/site-footer";
 import { Logo } from "@/components/market/logo";
 import { SiteHeader } from "@/components/market/site-header";
+import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/auth";
+import { LocaleRoot } from "@/components/locale-root";
 import { MarketProvider } from "@/lib/store";
 import { PathHide } from "@/components/market/path-hide";
 import { TermsGate } from "@/components/market/terms-gate";
@@ -38,8 +40,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uk" className={`${manrope.variable} h-full antialiased`}>
+    <html lang="uk" suppressHydrationWarning className={`${manrope.variable} h-full antialiased`}>
       <body className="flex min-h-full min-w-0 flex-col">
+        <ThemeProvider>
+        <Suspense fallback={null}>
+        <LocaleRoot>
         <AuthProvider>
         <MarketProvider>
           <Suspense
@@ -65,6 +70,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toaster position="top-center" richColors />
         </MarketProvider>
         </AuthProvider>
+        </LocaleRoot>
+        </Suspense>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { deliveryName, placeName, useI18n } from "@/lib/i18n";
 import { CITIES, DELIVERY, formatPrice, isValidPhone, makeId, type DeliveryId, type Listing } from "@/lib/market";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,8 @@ const DELIVERY_FEE: Partial<Record<DeliveryId, number>> = { nova: 80, ukrposhta:
 
 export function BuyDialog({ listing }: { listing: Listing }) {
   const { placeOrder } = useMarket();
+  const { t, locale } = useI18n();
+  const cities = CITIES.map((c) => ({ value: c, label: placeName(c, locale) }));
   const options = DELIVERY.filter((d) => d.id !== "pickup" && listing.delivery.includes(d.id));
   const [open, setOpen] = useState(false);
   const [delivery, setDelivery] = useState<DeliveryId>(options[0]?.id ?? "nova");
@@ -58,8 +61,8 @@ export function BuyDialog({ listing }: { listing: Listing }) {
       createdAt: Date.now(),
     });
     setOpen(false);
-    toast.success("Замовлення оформлено", {
-      description: `${listing.seller.name} підтвердить відправку протягом доби. Оплата — при отриманні.`,
+    toast.success(t("Замовлення оформлено"), {
+      description: t("{name} підтвердить відправку протягом доби. Оплата — при отриманні.", { name: listing.seller.name }),
     });
   }
 
@@ -73,11 +76,11 @@ export function BuyDialog({ listing }: { listing: Listing }) {
     >
       <DialogTrigger render={<Button className="h-11 w-full gap-2 text-base" />}>
         <ShoppingBag className="size-4" />
-        Купити з доставкою
+        {t("Купити з доставкою")}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Оформлення замовлення</DialogTitle>
+          <DialogTitle>{t("Оформлення замовлення")}</DialogTitle>
           <DialogDescription className="line-clamp-1">{listing.title}</DialogDescription>
         </DialogHeader>
 
@@ -94,7 +97,7 @@ export function BuyDialog({ listing }: { listing: Listing }) {
           noValidate
         >
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">Служба доставки</legend>
+            <legend className="mb-2 text-sm font-medium">{t("Служба доставки")}</legend>
             <div className="grid grid-cols-3 gap-2">
               {options.map((o) => (
                 <button
@@ -107,7 +110,7 @@ export function BuyDialog({ listing }: { listing: Listing }) {
                     delivery === o.id ? "border-primary bg-primary/5 text-primary" : "hover:border-primary/40",
                   )}
                 >
-                  {o.label}
+                  {deliveryName(o.id, locale)}
                 </button>
               ))}
             </div>
@@ -115,15 +118,15 @@ export function BuyDialog({ listing }: { listing: Listing }) {
 
           <div className="grid grid-cols-[1fr_120px] gap-2">
             <div className="space-y-1.5">
-              <Label>Місто</Label>
-              <Select items={CITIES.map((c) => ({ value: c, label: c }))} value={city} onValueChange={(v) => setCity(v as string)}>
-                <SelectTrigger className="h-9 w-full" aria-label="Місто доставки">
+              <Label>{t("Місто")}</Label>
+              <Select items={cities} value={city} onValueChange={(v) => setCity(v as string)}>
+                <SelectTrigger className="h-9 w-full" aria-label={t("Місто доставки")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CITIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
+                  {cities.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -135,26 +138,26 @@ export function BuyDialog({ listing }: { listing: Listing }) {
           </div>
 
           <Field id="name" label="Отримувач" error={errors.name}>
-            <Input id="name" name="name" autoComplete="name" placeholder="Ім'я та прізвище" className="h-9" />
+            <Input id="name" name="name" autoComplete="name" placeholder={t("Ім'я та прізвище")} className="h-9" />
           </Field>
           <Field id="phone" label="Телефон" error={errors.phone}>
             <Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+380 67 123 45 67" className="h-9" />
           </Field>
 
           <div className="space-y-1 rounded-xl bg-secondary p-3 text-sm">
-            <Row label="Товар" value={formatPrice(listing.price)} />
-            <Row label="Доставка (орієнтовно)" value={formatPrice(fee)} />
-            <Row label="Разом" value={formatPrice(listing.price + fee)} strong />
+            <Row label={t("Товар")} value={formatPrice(listing.price, locale)} />
+            <Row label={t("Доставка (орієнтовно)")} value={formatPrice(fee, locale)} />
+            <Row label={t("Разом")} value={formatPrice(listing.price + fee, locale)} strong />
           </div>
           <p className="flex gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
-            Оплата при отриманні у відділенні після огляду товару. Без передоплати.
+            {t("Оплата при отриманні у відділенні після огляду товару. Без передоплати.")}
           </p>
         </form>
 
         <DialogFooter>
           <Button type="submit" form="buy-form" className="h-10 w-full sm:w-auto">
-            Підтвердити замовлення
+            {t("Підтвердити замовлення")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -173,11 +176,12 @@ function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{t(label)}</Label>
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{t(error)}</p>}
     </div>
   );
 }

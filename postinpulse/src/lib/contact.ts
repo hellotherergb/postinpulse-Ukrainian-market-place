@@ -18,9 +18,13 @@ export function formatPhone(phone: string) {
   return phone.trim();
 }
 
-export function contactChannels(listing: Pick<Listing, "id" | "title" | "seller">, origin: string) {
+export function contactChannels(listing: Pick<Listing, "id" | "title" | "seller">, origin: string, locale: "uk" | "en" = "uk") {
   const digits = phoneDigits(listing.seller.phone);
-  const text = `Добрий день! Цікавить «${listing.title}» на postinpulse: ${origin}/listing/${encodeURIComponent(listing.id)}`;
+  const link = `${origin}/listing/${encodeURIComponent(listing.id)}`;
+  const text =
+    locale === "en"
+      ? `Hello! I'm interested in “${listing.title}” on postinpulse: ${link}`
+      : `Добрий день! Цікавить «${listing.title}» на postinpulse: ${link}`;
   const encoded = encodeURIComponent(text);
   return [
     { id: "call", label: "Зателефонувати", hint: "Набір номера", href: `tel:+${digits}` },

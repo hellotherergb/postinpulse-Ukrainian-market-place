@@ -109,12 +109,14 @@ export function slugify(title: string, suffix = Math.random().toString(36).slice
   return `${base || "item"}-${suffix}`;
 }
 
-const uah = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 0 });
-export const formatPrice = (price: number) =>
-  price === 0 ? "Безкоштовно" : `${uah.format(price)} ₴`;
+export function formatPrice(price: number, locale: "uk" | "en" = "uk") {
+  if (price === 0) return locale === "en" ? "Free" : "Безкоштовно";
+  const uah = new Intl.NumberFormat(locale === "en" ? "en-GB" : "uk-UA", { maximumFractionDigits: 0 });
+  return `${uah.format(price)} ₴`;
+}
 
-const rtf = new Intl.RelativeTimeFormat("uk", { numeric: "auto" });
-export function formatAgo(ts: number, now = Date.now()) {
+export function formatAgo(ts: number, now = Date.now(), locale: "uk" | "en" = "uk") {
+  const rtf = new Intl.RelativeTimeFormat(locale === "en" ? "en" : "uk", { numeric: "auto" });
   const minutes = Math.round((ts - now) / 60000);
   if (Math.abs(minutes) < 60) return rtf.format(minutes, "minute");
   const hours = Math.round(minutes / 60);

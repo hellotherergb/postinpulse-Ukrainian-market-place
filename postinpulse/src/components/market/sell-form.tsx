@@ -20,6 +20,7 @@ import {
   type DeliveryId,
   type Listing,
 } from "@/lib/market";
+import { categoryName, deliveryName, placeName, useI18n } from "@/lib/i18n";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ListingCard } from "./listing-card";
@@ -112,6 +113,7 @@ export function SellForm({
 }) {
   const router = useRouter();
   const { addListing } = useMarket();
+  const { t, locale } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("");
@@ -142,8 +144,8 @@ export function SellForm({
     const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     setImages((prev) => [...prev, ...urls].slice(0, MAX_PHOTOS));
     if (urls.length < picked.length) {
-      toast.info("Частину фото не вдалося відкрити", {
-        description: "Додайте їх у форматі JPG або PNG.",
+      toast.info(t("Частину фото не вдалося відкрити"), {
+        description: t("Додайте їх у форматі JPG або PNG."),
       });
     }
     setUploading(false);
@@ -178,7 +180,7 @@ export function SellForm({
 
   const draft: Listing = {
     id: "preview",
-    title: title.trim() || "Назва вашого товару",
+    title: title.trim() || t("Назва вашого товару"),
     description,
     price: Number(price) || 0,
     negotiable,
@@ -186,7 +188,7 @@ export function SellForm({
     city,
     condition,
     delivery,
-    seller: { name: name.trim() || "Продавець", rating: 5, reviews: 0, since: new Date(openedAt).getFullYear(), phone },
+    seller: { name: name.trim() || t("Продавець"), rating: 5, reviews: 0, since: new Date(openedAt).getFullYear(), phone },
     createdAt: openedAt,
     images,
     views: 0,
@@ -212,17 +214,17 @@ export function SellForm({
         phone: phone.trim(),
         clientKey,
       });
-      toast.success("Оголошення опубліковано", { description: "Його вже бачать усі покупці." });
+      toast.success(t("Оголошення опубліковано"), { description: t("Його вже бачать усі покупці.") });
       router.push(`/listing/${listing.id}`);
     } catch (err) {
       setSubmitting(false);
       const offline = err instanceof TypeError;
-      toast.warning(offline ? "Немає зʼєднання з інтернетом" : "Не вдалося опублікувати", {
+      toast.warning(offline ? t("Немає зʼєднання з інтернетом") : t("Не вдалося опублікувати"), {
         description: offline
-          ? "Ваші дані збережено у формі. Натисніть «Опублікувати» ще раз, коли зʼявиться мережа."
+          ? t("Ваші дані збережено у формі. Натисніть «Опублікувати» ще раз, коли зʼявиться мережа.")
           : err instanceof Error
-            ? err.message
-            : "Спробуйте ще раз за хвилину.",
+            ? t(err.message)
+            : t("Спробуйте ще раз за хвилину."),
       });
     }
   }
@@ -230,15 +232,15 @@ export function SellForm({
   return (
     <form onSubmit={submit} noValidate className="mt-6 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-6">
-        <Section title="Фото" hint={`До ${MAX_PHOTOS} фото. Перше буде обкладинкою.`}>
+        <Section title="Фото" hint={t("До {n} фото. Перше буде обкладинкою.", { n: MAX_PHOTOS })}>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {images.map((src, i) => (
               <div key={i} className="group relative aspect-square overflow-hidden rounded-lg border">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
-                <img src={src} alt={`Фото ${i + 1}`} className="size-full object-cover" />
+                <img src={src} alt={t("Фото {n}", { n: i + 1 })} className="size-full object-cover" />
                 <button
                   type="button"
-                  aria-label="Видалити фото"
+                  aria-label={t("Видалити фото")}
                   onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
                   className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white"
                 >
@@ -254,7 +256,7 @@ export function SellForm({
                 className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-xs text-muted-foreground transition hover:border-primary hover:text-primary"
               >
                 {uploading ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
-                Додати
+                {t("Додати")}
               </button>
             )}
           </div>
@@ -278,13 +280,13 @@ export function SellForm({
                 setTitle(e.target.value);
                 clearError("title");
               }}
-              placeholder="Наприклад, «Зарядна станція EcoFlow River 2»"
+              placeholder={t("Наприклад, «Зарядна станція EcoFlow River 2»")}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="category" label="Категорія" error={errors.category}>
               <Select
-                items={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
+                items={CATEGORIES.map((c) => ({ value: c.id, label: categoryName(c.id, locale) }))}
                 value={category || null}
                 onValueChange={(v) => {
                   if (!v) return;
@@ -293,12 +295,12 @@ export function SellForm({
                 }}
               >
                 <SelectTrigger id="category" className="h-9 w-full">
-                  <SelectValue placeholder="Оберіть категорію" />
+                  <SelectValue placeholder={t("Оберіть категорію")} />
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
-                      {c.label}
+                      {categoryName(c.id, locale)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -309,8 +311,8 @@ export function SellForm({
                 value={condition}
                 onChange={(v) => setCondition(v as Condition)}
                 options={[
-                  { value: "used", label: "Вживане" },
-                  { value: "new", label: "Нове" },
+                  { value: "used", label: t("Вживане") },
+                  { value: "new", label: t("Нове") },
                 ]}
               />
             </Field>
@@ -322,7 +324,7 @@ export function SellForm({
               maxLength={3000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Стан, комплектація, причина продажу, чи можлива перевірка при отриманні…"
+              placeholder={t("Стан, комплектація, причина продажу, чи можлива перевірка при отриманні…")}
             />
           </Field>
         </Section>
@@ -340,7 +342,7 @@ export function SellForm({
                   setPrice(e.target.value.replace(/\D/g, "").slice(0, 9));
                   clearError("price");
                 }}
-                placeholder="Наприклад, 1500"
+                placeholder={t("Наприклад, 1500")}
                 className="w-40"
               />
             </Field>
@@ -351,28 +353,28 @@ export function SellForm({
                 onChange={(e) => setNegotiable(e.target.checked)}
                 className="size-4 accent-primary"
               />
-              Можливий торг
+              {t("Можливий торг")}
             </label>
           </div>
         </Section>
 
         <Section title="Доставка">
           <Field id="city" label="Місто">
-            <Select items={CITIES.map((c) => ({ value: c, label: c }))} value={city} onValueChange={(v) => v && setCity(v as string)}>
+            <Select items={CITIES.map((c) => ({ value: c, label: placeName(c, locale) }))} value={city} onValueChange={(v) => v && setCity(v as string)}>
               <SelectTrigger id="city" className="h-9 w-full sm:w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {CITIES.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {placeName(c, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
           <fieldset id="delivery" tabIndex={-1} className="space-y-2 outline-none">
-            <legend className="text-sm font-medium">Способи отримання</legend>
+            <legend className="text-sm font-medium">{t("Способи отримання")}</legend>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {DELIVERY.map((d) => {
                 const on = delivery.includes(d.id);
@@ -390,12 +392,12 @@ export function SellForm({
                       on ? "border-primary bg-primary/5 text-primary" : "hover:border-primary/40",
                     )}
                   >
-                    {d.label}
+                    {deliveryName(d.id, locale)}
                   </button>
                 );
               })}
             </div>
-            {errors.delivery && <p className="text-xs text-destructive">{errors.delivery}</p>}
+            {errors.delivery && <p className="text-xs text-destructive">{t(errors.delivery)}</p>}
           </fieldset>
         </Section>
 
@@ -427,13 +429,13 @@ export function SellForm({
           className="h-11 w-full gap-2 text-base sm:w-auto sm:px-8"
         >
           {submitting && <Loader2 className="size-4 animate-spin" />}
-          {uploading ? "Обробляємо фото…" : "Опублікувати оголошення"}
+          {uploading ? t("Обробляємо фото…") : t("Опублікувати оголошення")}
         </Button>
       </div>
 
       <aside className="hidden lg:block">
         <div className="sticky top-24 space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">Так покупці побачать ваше оголошення</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("Так покупці побачать ваше оголошення")}</p>
           <div className="pointer-events-none">
             <ListingCard listing={draft} />
           </div>
@@ -444,10 +446,11 @@ export function SellForm({
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
     <section className="space-y-4 rounded-2xl border bg-card p-5 sm:p-6">
       <div>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="font-semibold">{t(title)}</h2>
         {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       </div>
       {children}
@@ -466,11 +469,12 @@ function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{t(label)}</Label>
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{t(error)}</p>}
     </div>
   );
 }

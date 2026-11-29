@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const wordmark =
@@ -16,10 +19,11 @@ export function Logo({
   compact?: boolean;
   stacked?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <Link
       href="/"
-      aria-label="POST IN PULSE — на головну"
+      aria-label={t("POST IN PULSE — на головну")}
       className={cn("flex items-center gap-2", stacked && "flex-col gap-3 text-center", className)}
     >
       <Image
@@ -28,10 +32,10 @@ export function Logo({
         width={394}
         height={304}
         priority={!compact}
-        className={cn("w-auto shrink-0", stacked ? "h-20" : compact ? "h-8" : "h-9")}
+        className={cn("w-auto shrink-0", stacked ? "h-20" : compact ? "h-8" : "h-7 sm:h-9")}
       />
       <span className={cn("flex flex-col leading-none", stacked && "items-center")}>
-        <span className={cn(wordmark, stacked ? "text-2xl" : compact ? "text-[11px] tracking-[0.04em]" : "text-[13px] sm:text-[15px]")}>
+        <span className={cn(wordmark, stacked ? "text-2xl" : compact ? "text-[11px] tracking-[0.04em]" : "text-[11px] tracking-[0.04em] sm:text-[15px] sm:tracking-[0.08em]")}>
           Post in Pulse
         </span>
         {stacked ? (

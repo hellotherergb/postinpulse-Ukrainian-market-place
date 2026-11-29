@@ -17,9 +17,10 @@ export async function GET(request: Request) {
     const counts = await likeCounts(ranked.map((row) => row.item.id));
     return json({
       personalized: signals.some((s) => s.kind === "like" || s.kind === "favorite" || s.kind === "dwell"),
-      deals: ranked.map(({ item, reason }) => ({
+      deals: ranked.map(({ item, reason, why }) => ({
         ...toPublic(item, key, true),
         reason,
+        why,
         liked: liked.has(item.id),
         likeCount: counts.get(item.id) ?? 0,
       })),

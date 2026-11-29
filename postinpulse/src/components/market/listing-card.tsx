@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Camera, MapPin, Truck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { placeName, useI18n } from "@/lib/i18n";
 import { formatAgo, formatPrice, type Listing } from "@/lib/market";
 import { FavoriteButton } from "./favorite-button";
 import { ListingImage } from "./listing-image";
 
 export function ListingCard({ listing }: { listing: Listing }) {
+  const { t, locale } = useI18n();
   const ships = listing.delivery.some((d) => d !== "pickup");
   const photos = listing.imageCount ?? listing.images.length;
 
@@ -18,8 +20,8 @@ export function ListingCard({ listing }: { listing: Listing }) {
         <ListingImage listing={listing} className="transition duration-300 group-hover:scale-105" />
         <FavoriteButton id={listing.id} className="absolute top-2.5 right-2.5" />
         <div className="absolute bottom-2.5 left-2.5 flex gap-1.5">
-          {listing.condition === "new" && <Badge className="bg-white text-foreground">Нове</Badge>}
-          {listing.mine && <Badge>Моє</Badge>}
+          {listing.condition === "new" && <Badge className="bg-white text-foreground dark:bg-white dark:text-neutral-900">{t("Нове")}</Badge>}
+          {listing.mine && <Badge>{t("Моє")}</Badge>}
         </div>
         {photos > 1 && (
           <span className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">
@@ -31,23 +33,23 @@ export function ListingCard({ listing }: { listing: Listing }) {
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
         <h3 className="line-clamp-2 text-sm leading-snug font-medium break-words">{listing.title}</h3>
         <p className="text-base leading-tight font-bold tracking-tight break-words sm:text-lg">
-          {formatPrice(listing.price)}
+          {formatPrice(listing.price, locale)}
           {listing.negotiable && (
-            <span className="ml-1.5 text-xs font-normal text-muted-foreground">Торг</span>
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("Торг")}</span>
           )}
         </p>
         <div className="mt-auto flex min-w-0 flex-col gap-0.5 pt-1 text-xs text-muted-foreground">
           <span className="flex min-w-0 items-center gap-1">
             <MapPin className="size-3.5 shrink-0" />
-            <span className="truncate">{listing.city}</span>
+            <span className="truncate">{placeName(listing.city, locale)}</span>
           </span>
           <span className="truncate" suppressHydrationWarning>
-            {formatAgo(listing.createdAt)}
+            {formatAgo(listing.createdAt, Date.now(), locale)}
           </span>
           {ships && (
             <span className="flex min-w-0 items-center gap-1 text-primary">
               <Truck className="size-3.5 shrink-0" />
-              <span className="truncate">Доставка</span>
+              <span className="truncate">{t("Доставка")}</span>
             </span>
           )}
         </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { formatAgo, formatPrice } from "@/lib/market";
 
 interface Row {
@@ -20,6 +21,7 @@ export function MyBids() {
   const [placed, setPlaced] = useState<Row[] | null>(null);
   const [received, setReceived] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
+  const { t } = useI18n();
 
   useEffect(() => {
     let active = true;
@@ -42,23 +44,23 @@ export function MyBids() {
     };
   }, []);
 
-  if (error) return <p className="text-sm text-muted-foreground">{error}</p>;
+  if (error) return <p className="text-sm text-muted-foreground">{t(error)}</p>;
   if (!placed || !received) return <div className="h-24 animate-pulse rounded-xl bg-muted" />;
 
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-3 font-semibold">Ставки на ваші товари</h2>
+        <h2 className="mb-3 font-semibold">{t("Ставки на ваші товари")}</h2>
         {received.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Поки ніхто не ставив. Ставки зʼявляться тут разом із номером покупця.</p>
+          <p className="text-sm text-muted-foreground">{t("Поки ніхто не ставив. Ставки зʼявляться тут разом із номером покупця.")}</p>
         ) : (
           <BidRows rows={received} showBidder />
         )}
       </section>
       <section>
-        <h2 className="mb-3 font-semibold">Ваші ставки</h2>
+        <h2 className="mb-3 font-semibold">{t("Ваші ставки")}</h2>
         {placed.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ви ще не робили ставок. Кнопка «Зробити ставку» є на сторінці оголошення.</p>
+          <p className="text-sm text-muted-foreground">{t("Ви ще не робили ставок. Кнопка «Зробити ставку» є на сторінці оголошення.")}</p>
         ) : (
           <BidRows rows={placed} />
         )}
@@ -68,6 +70,7 @@ export function MyBids() {
 }
 
 function BidRows({ rows, showBidder = false }: { rows: Row[]; showBidder?: boolean }) {
+  const { t, locale } = useI18n();
   return (
     <ul className="divide-y rounded-xl border bg-card">
       {rows.map((row) => (
@@ -77,13 +80,13 @@ function BidRows({ rows, showBidder = false }: { rows: Row[]; showBidder?: boole
               {row.listingTitle}
             </Link>
             <p className="text-xs break-words text-muted-foreground" suppressHydrationWarning>
-              {formatAgo(row.createdAt)}
+              {formatAgo(row.createdAt, Date.now(), locale)}
               {showBidder ? ` · ${row.bidderName}` : ""}
               {row.phone ? ` · ${row.phone}` : ""}
-              {row.accepted ? " · прийнято" : ""}
+              {row.accepted ? t(" · прийнято") : ""}
             </p>
           </div>
-          <p className="shrink-0 font-bold">{formatPrice(row.amount)}</p>
+          <p className="shrink-0 font-bold">{formatPrice(row.amount, locale)}</p>
         </li>
       ))}
     </ul>

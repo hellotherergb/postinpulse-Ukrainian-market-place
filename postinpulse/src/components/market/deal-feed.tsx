@@ -9,15 +9,18 @@ import { BidDialog } from "./bid-panel";
 import { ContactMenu } from "./contact-menu";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { placeName, reasonText, useI18n } from "@/lib/i18n";
 import { formatPrice, type Listing } from "@/lib/market";
 import { ownerHeaders } from "@/lib/owner-token";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ListingImage } from "./listing-image";
 import { Logo } from "./logo";
+import { ViewControls } from "./view-controls";
 
 interface Deal extends Listing {
   reason: string;
+  why?: { kind: string; category?: string; city?: string };
   liked: boolean;
   likeCount: number;
 }
@@ -35,6 +38,7 @@ async function postJson<T>(path: string, body: unknown): Promise<{ ok: boolean; 
 export function DealFeed() {
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useI18n();
   const { isFavorite, toggleFavorite } = useMarket();
   const [deals, setDeals] = useState<Deal[] | null>(null);
   const [personalized, setPersonalized] = useState(false);
@@ -90,7 +94,7 @@ export function DealFeed() {
     if (!result.ok) {
       setDeals((prev) => prev?.map((d) => (d.id === deal.id ? deal : d)) ?? null);
       if (result.status === 401) router.push("/login?next=/feed");
-      else toast.warning("Не вдалося зберегти лайк");
+      else toast.warning(t("Не вдалося зберегти лайк"));
       return;
     }
     setDeals((prev) =>
@@ -117,8 +121,9 @@ export function DealFeed() {
       <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center text-white">
         <Logo tone="dark" stacked className="mb-4" />
         <WifiOff className="size-8" />
-        <p>Не вдалося відкрити стрічку</p>
-        <Button onClick={() => void load()}>Спробувати ще раз</Button>
+        <p>{t("Не вдалося відкрити стрічку")}</p>
+        <Button onClick={() => void load()}>{t("Спробувати ще раз")}</Button>
+        <ViewControls tone="feed" />
       </div>
     );
   }
@@ -127,12 +132,15 @@ export function DealFeed() {
     <div className="fixed inset-0 z-30 bg-black text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-10">
         <div className="pointer-events-auto">
-          <p className="text-lg font-extrabold tracking-tight">Для тебе</p>
+          <p className="text-lg font-extrabold tracking-tight">{t("Для тебе")}</p>
           <p className="text-xs text-white/70">
-            {personalized ? "Підібрано за тим, що ви лайкаєте й дивитеся" : "Гортайте — стрічка вивчить ваш смак"}
+            {personalized ? t("Підібрано за тим, що ви лайкаєте й дивитеся") : t("Гортайте — стрічка вивчить ваш смак")}
           </p>
         </div>
-        <Logo tone="dark" compact className="pointer-events-auto" />
+        <div className="pointer-events-auto flex items-center gap-2">
+          <ViewControls tone="feed" />
+          <Logo tone="dark" compact />
+        </div>
       </div>
 
       {learned && (
@@ -144,17 +152,17 @@ export function DealFeed() {
           }}
           className="absolute top-16 left-1/2 z-20 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black shadow-lg"
         >
-          Оновити стрічку під вас
+          {t("Оновити стрічку під вас")}
         </button>
       )}
 
       <div ref={scroller} className="h-full snap-y snap-mandatory overflow-y-scroll">
         {deals.length === 0 ? (
           <section className="flex h-dvh snap-start flex-col items-center justify-center gap-4 px-6 pb-24 text-center">
-            <p className="text-xl font-bold">Поки немає угод</p>
-            <p className="max-w-xs text-sm text-white/70">Демо-оголошення прибрано. Перше живе оголошення зʼявиться тут.</p>
+            <p className="text-xl font-bold">{t("Поки немає угод")}</p>
+            <p className="max-w-xs text-sm text-white/70">{t("Демо-оголошення прибрано. Перше живе оголошення зʼявиться тут.")}</p>
             <Button render={<Link href="/sell" />} nativeButton={false} variant="secondary">
-              Подати оголошення
+              {t("Подати оголошення")}
             </Button>
           </section>
         ) : (
@@ -176,15 +184,15 @@ export function DealFeed() {
         )}
         {deals.length > 0 && (
         <section className="flex h-dvh snap-start flex-col items-center justify-center gap-4 px-6 pb-24 text-center">
-          <p className="text-xl font-bold">Поки що це все</p>
+          <p className="text-xl font-bold">{t("Поки що це все")}</p>
           <p className="max-w-xs text-sm text-white/70">
-            Лайки й довгі перегляди змінюють порядок. Зайдіть пізніше — зʼявляться свіжі угоди.
+            {t("Лайки й довгі перегляди змінюють порядок. Зайдіть пізніше — зʼявляться свіжі угоди.")}
           </p>
           <Button variant="secondary" onClick={() => void load()}>
-            Оновити
+            {t("Оновити")}
           </Button>
           <Link href="/catalog" className="text-sm text-white/70 underline">
-            Відкрити каталог
+            {t("Відкрити каталог")}
           </Link>
         </section>
         )}
@@ -219,6 +227,7 @@ function DealSlide({
   const [burst, setBurst] = useState(false);
   const [photo, setPhoto] = useState(0);
   const photos = Math.max(deal.images.length, deal.imageCount ?? 1);
+  const { t, locale } = useI18n();
 
   useEffect(() => {
     const el = ref.current;
@@ -263,7 +272,7 @@ function DealSlide({
       if (navigator.share) await navigator.share({ title: deal.title, url });
       else {
         await navigator.clipboard.writeText(url);
-        toast.success("Посилання скопійовано");
+        toast.success(t("Посилання скопійовано"));
       }
     } catch {
       // The share sheet was closed.
@@ -291,40 +300,40 @@ function DealSlide({
       )}
 
       <div className="absolute right-3 bottom-36 z-10 flex flex-col items-center gap-4 md:bottom-16">
-        <Round label={deal.liked ? "Прибрати лайк" : "Подобається"} onClick={onLike}>
+        <Round label={deal.liked ? t("Прибрати лайк") : t("Подобається")} onClick={onLike}>
           <Heart className={cn("size-7", deal.liked && "fill-rose-500 text-rose-500")} />
           <span className="text-[11px] font-semibold">{deal.likeCount}</span>
         </Round>
         {!deal.mine && (
           <>
-            <ContactMenu listing={deal} label="Звʼязатися" feed />
+            <ContactMenu listing={deal} label={t("Звʼязатися")} feed />
             <BidDialog listingId={deal.id} asking={deal.price} mine={deal.mine} />
           </>
         )}
-        <Round label={saved ? "Прибрати із збереженого" : "Зберегти"} onClick={onSave}>
+        <Round label={saved ? t("Прибрати із збереженого") : t("Зберегти")} onClick={onSave}>
           <Bookmark className={cn("size-7", saved && "fill-amber-300 text-amber-300")} />
         </Round>
-        <Round label="Поділитися" onClick={() => void share()}>
+        <Round label={t("Поділитися")} onClick={() => void share()}>
           <Share2 className="size-6" />
         </Round>
       </div>
 
       <div className="absolute inset-x-0 bottom-20 z-10 min-w-0 px-4 pr-20 md:bottom-6">
-        <p className="mb-2 inline-flex max-w-full rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium break-words backdrop-blur">{deal.reason}</p>
-        <p className="text-3xl font-extrabold tracking-tight break-words">{formatPrice(deal.price)}</p>
+        <p className="mb-2 inline-flex max-w-full rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium break-words backdrop-blur">{reasonText(deal.why, deal.reason, locale, t)}</p>
+        <p className="text-3xl font-extrabold tracking-tight break-words">{formatPrice(deal.price, locale)}</p>
         <Link href={`/listing/${deal.id}`} className="mt-1 block text-base leading-snug font-semibold break-words hover:underline">
           {deal.title}
         </Link>
         <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 text-sm text-white/80">
           <MapPin className="size-3.5" />
-          {deal.city}
+          {placeName(deal.city, locale)}
           <span aria-hidden>·</span>
           {deal.seller.name}
         </p>
         {hint && (
           <p className="mt-3 flex items-center gap-1 text-xs text-white/70">
             <ChevronUp className="size-4 animate-bounce" />
-            Гортайте вгору. Подвійний дотик — лайк.
+            {t("Гортайте вгору. Подвійний дотик — лайк.")}
           </p>
         )}
       </div>

@@ -17,7 +17,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { categoryById, deliveryLabel, formatAgo, formatPrice } from "@/lib/market";
+import { categoryName, conditionName, deliveryName, placeName, useI18n } from "@/lib/i18n";
+import { categoryById, formatAgo, formatPrice } from "@/lib/market";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { BidBox } from "./bid-panel";
@@ -29,6 +30,7 @@ import { ListingImage } from "./listing-image";
 
 export function ListingDetail({ id }: { id: string }) {
   const { getListing, fetchListing, recordView, listings, ready, removeListing } = useMarket();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [photo, setPhoto] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -50,12 +52,12 @@ export function ListingDetail({ id }: { id: string }) {
   if (!listing) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold">Оголошення не знайдено</h1>
+        <h1 className="text-2xl font-bold">{t("Оголошення не знайдено")}</h1>
         <p className="mt-2 text-muted-foreground">
-          Можливо, товар уже продали або продавець зняв оголошення з публікації.
+          {t("Можливо, товар уже продали або продавець зняв оголошення з публікації.")}
         </p>
         <Button render={<Link href="/catalog" />} nativeButton={false} className="mt-6">
-          До каталогу
+          {t("До каталогу")}
         </Button>
       </div>
     );
@@ -71,14 +73,14 @@ export function ListingDetail({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8">
-      <nav className="mb-4 flex items-center gap-1 text-sm text-muted-foreground" aria-label="Навігаційний ланцюжок">
+      <nav className="mb-4 flex items-center gap-1 text-sm text-muted-foreground" aria-label={t("Навігаційний ланцюжок")}>
         <Link href="/catalog" className="flex items-center gap-0.5 hover:text-foreground">
           <ChevronLeft className="size-4" />
-          Каталог
+          {t("Каталог")}
         </Link>
         <span>/</span>
         <Link href={`/catalog?category=${category.id}`} className="hover:text-foreground">
-          {category.label}
+          {categoryName(category.id, locale)}
         </Link>
       </nav>
 
@@ -96,7 +98,7 @@ export function ListingDetail({ id }: { id: string }) {
                     key={i}
                     type="button"
                     onClick={() => setPhoto(i)}
-                    aria-label={`Фото ${i + 1}`}
+                    aria-label={t("Фото {n}", { n: i + 1 })}
                     className={cn(
                       "size-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:size-20",
                       i === currentPhoto ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
@@ -110,21 +112,21 @@ export function ListingDetail({ id }: { id: string }) {
           </div>
 
           <section className="rounded-2xl border bg-card p-5 sm:p-6">
-            <h2 className="mb-3 font-semibold">Опис</h2>
+            <h2 className="mb-3 font-semibold">{t("Опис")}</h2>
             <p className="text-[15px] leading-relaxed break-words whitespace-pre-line">{listing.description}</p>
             <Separator className="my-5" />
             <dl className="grid grid-cols-2 gap-y-3 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-muted-foreground">Стан</dt>
-                <dd className="font-medium">{listing.condition === "new" ? "Нове" : "Вживане"}</dd>
+                <dt className="text-muted-foreground">{t("Стан")}</dt>
+                <dd className="font-medium">{conditionName(listing.condition, locale)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Категорія</dt>
-                <dd className="font-medium">{category.label}</dd>
+                <dt className="text-muted-foreground">{t("Категорія")}</dt>
+                <dd className="font-medium">{categoryName(category.id, locale)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Місто</dt>
-                <dd className="font-medium">{listing.city}</dd>
+                <dt className="text-muted-foreground">{t("Місто")}</dt>
+                <dd className="font-medium">{placeName(listing.city, locale)}</dd>
               </div>
             </dl>
           </section>
@@ -133,18 +135,18 @@ export function ListingDetail({ id }: { id: string }) {
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-2xl border bg-card p-5 sm:p-6">
             <div className="mb-3 flex flex-wrap gap-1.5">
-              {listing.condition === "new" && <Badge variant="secondary">Нове</Badge>}
-              {listing.negotiable && <Badge variant="secondary">Можливий торг</Badge>}
-              {listing.mine && <Badge>Ваше оголошення</Badge>}
+              {listing.condition === "new" && <Badge variant="secondary">{t("Нове")}</Badge>}
+              {listing.negotiable && <Badge variant="secondary">{t("Можливий торг")}</Badge>}
+              {listing.mine && <Badge>{t("Ваше оголошення")}</Badge>}
             </div>
             <h1 className="text-xl leading-snug font-bold tracking-tight break-words sm:text-2xl">{listing.title}</h1>
-            <p className="mt-3 text-3xl font-extrabold tracking-tight break-words">{formatPrice(listing.price)}</p>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight break-words">{formatPrice(listing.price, locale)}</p>
             <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
                 <MapPin className="size-4" />
-                {listing.city}
+                {placeName(listing.city, locale)}
               </span>
-              <span suppressHydrationWarning>{formatAgo(listing.createdAt)}</span>
+              <span suppressHydrationWarning>{formatAgo(listing.createdAt, Date.now(), locale)}</span>
               <span className="flex items-center gap-1">
                 <Eye className="size-4" />
                 {listing.views}
@@ -163,23 +165,23 @@ export function ListingDetail({ id }: { id: string }) {
                       await removeListing(listing.id);
                       setLeaving(true);
                       router.push("/my");
-                      toast.success("Оголошення знято з публікації");
+                      toast.success(t("Оголошення знято з публікації"));
                     } catch {
                       setRemoving(false);
-                      toast.warning("Не вдалося зняти оголошення", {
-                        description: "Перевірте зʼєднання та спробуйте ще раз.",
+                      toast.warning(t("Не вдалося зняти оголошення"), {
+                        description: t("Перевірте зʼєднання та спробуйте ще раз."),
                       });
                     }
                   }}
                 >
                   {removing ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                  Зняти з публікації
+                  {t("Зняти з публікації")}
                 </Button>
               ) : (
                 <>
                   {ships && <BuyDialog listing={listing} />}
-                  <ContactMenu listing={listing} label="Написати продавцю" />
-                  <ContactMenu listing={listing} label="Показати телефон" variant="outline" />
+                  <ContactMenu listing={listing} label={t("Написати продавцю")} />
+                  <ContactMenu listing={listing} label={t("Показати телефон")} variant="outline" />
                 </>
               )}
               <BidBox listingId={listing.id} asking={listing.price} mine={listing.mine} />
@@ -195,8 +197,8 @@ export function ListingDetail({ id }: { id: string }) {
                 <p className="font-semibold break-words">{listing.seller.name}</p>
                 <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
                   <Star className="size-3.5 fill-amber-400 text-amber-400" />
-                  {listing.seller.rating.toFixed(1)} · {listing.seller.reviews} відгуків · з{" "}
-                  {listing.seller.since} р.
+                  {listing.seller.rating.toFixed(1)} · {listing.seller.reviews} {t("відгуків")} · {t("з")}{" "}
+                  {listing.seller.since} {t("р.")}
                 </p>
               </div>
             </div>
@@ -205,23 +207,23 @@ export function ListingDetail({ id }: { id: string }) {
           <div className="rounded-2xl border bg-card p-5 text-sm">
             <h2 className="mb-3 flex items-center gap-2 font-semibold">
               <Truck className="size-4 text-primary" />
-              Доставка та отримання
+              {t("Доставка та отримання")}
             </h2>
             <ul className="space-y-1.5">
               {listing.delivery.map((d) => (
                 <li key={d} className="flex min-w-0 justify-between gap-3">
-                  <span>{deliveryLabel(d)}</span>
+                  <span>{deliveryName(d, locale)}</span>
                   <span className="text-muted-foreground">
-                    {d === "pickup" ? listing.city : d === "nova" ? "1–2 дні" : "2–5 днів"}
+                    {d === "pickup" ? placeName(listing.city, locale) : d === "nova" ? t("1–2 дні") : t("2–5 днів")}
                   </span>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex gap-2.5 rounded-xl bg-emerald-50 p-3 text-emerald-900">
+            <div className="mt-4 flex gap-2.5 rounded-xl bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
               <ShieldCheck className="mt-0.5 size-4 shrink-0" />
               <p>
-                <span className="font-semibold">Безпечна угода.</span> Оплата зберігається на платформі, доки
-                ви не отримаєте товар.
+                <span className="font-semibold">{t("Безпечна угода.")}</span>{" "}
+                {t("Оплата зберігається на платформі, доки ви не отримаєте товар.")}
               </p>
             </div>
           </div>
@@ -230,7 +232,7 @@ export function ListingDetail({ id }: { id: string }) {
 
       {similar.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 text-xl font-bold tracking-tight">Схожі оголошення</h2>
+          <h2 className="mb-4 text-xl font-bold tracking-tight">{t("Схожі оголошення")}</h2>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             {similar.map((l) => (
               <ListingCard key={l.id} listing={l} />

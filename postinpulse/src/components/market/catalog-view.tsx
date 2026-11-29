@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { categoryName, listingCount, placeName, useI18n } from "@/lib/i18n";
 import { CATEGORIES, CITIES, categoryById, type CategoryId, type Listing } from "@/lib/market";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -17,19 +18,13 @@ import { ListingCard, ListingGridSkeleton } from "./listing-card";
 import { OfflineState } from "./offline-state";
 import { SearchBar } from "./search-bar";
 
-const SORTS = [
-  { value: "new", label: "Спочатку нові" },
-  { value: "cheap", label: "Спочатку дешеві" },
-  { value: "expensive", label: "Спочатку дорогі" },
-  { value: "popular", label: "Популярні" },
-];
-
-const CITY_ITEMS = [{ value: "all", label: "Уся Україна" }, ...CITIES.map((c) => ({ value: c, label: c }))];
-const CONDITION_ITEMS = [
-  { value: "all", label: "Будь-який" },
-  { value: "new", label: "Нове" },
-  { value: "used", label: "Вживане" },
-];
+const SORT_VALUES = ["new", "cheap", "expensive", "popular"] as const;
+const SORT_LABEL = {
+  new: "Спочатку нові",
+  cheap: "Спочатку дешеві",
+  expensive: "Спочатку дорогі",
+  popular: "Популярні",
+} as const;
 
 function normalize(s: string) {
   return s.toLocaleLowerCase("uk").replace(/[’'ʼ`]/g, "'");
@@ -53,7 +48,7 @@ function applyFilters(listings: Listing[], p: URLSearchParams) {
     if (l.price < min || l.price > max) return false;
     if (ships && !l.delivery.some((d) => d !== "pickup")) return false;
     if (terms.length) {
-      const hay = normalize(`${l.title} ${l.description} ${categoryById(l.category).label}`);
+      const hay = normalize(`${l.title} ${l.description} ${categoryById(l.category).label} ${categoryName(l.category, "en")}`);
       if (!terms.every((t) => hay.includes(t))) return false;
     }
     return true;
@@ -73,6 +68,8 @@ export function CatalogView() {
   const router = useRouter();
   const pathname = usePathname();
   const { listings, ready, status } = useMarket();
+  const { t, locale } = useI18n();
+  const sorts = SORT_VALUES.map((value) => ({ value, label: t(SORT_LABEL[value]) }));
 
   const results = useMemo(() => applyFilters(listings, new URLSearchParams(params)), [listings, params]);
 
@@ -101,12 +98,12 @@ export function CatalogView() {
       <div className="mb-6 w-full min-w-0 max-w-full overflow-x-auto">
         <div className="-mx-4 flex w-max gap-2 px-4 pb-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0">
         <CategoryChip active={!category} onClick={() => update({ category: null })}>
-          Усі категорії
+          {t("Усі категорії")}
         </CategoryChip>
         {CATEGORIES.map((c) => (
           <CategoryChip key={c.id} active={category === c.id} onClick={() => update({ category: c.id })}>
             <CategoryIcon id={c.id} className="size-4" />
-            {c.label}
+            {categoryName(c.id, locale)}
           </CategoryChip>
         ))}
         </div>
@@ -120,16 +117,16 @@ export function CatalogView() {
         <section aria-live="polite" className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <h1 className="mr-auto min-w-0 text-lg font-bold tracking-tight break-words sm:text-xl">
-              {q ? `«${q}»` : category ? categoryById(category).label : "Усі оголошення"}
+              {q ? `«${q}»` : category ? categoryName(category, locale) : t("Усі оголошення")}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                {ready ? `${results.length} ${plural(results.length)}` : "…"}
+                {ready ? listingCount(results.length, locale) : "…"}
               </span>
             </h1>
 
             <Sheet>
               <SheetTrigger render={<Button variant="outline" className="h-9 gap-1.5 md:hidden" />}>
                 <SlidersHorizontal className="size-4" />
-                Фільтри
+                {t("Фільтри")}
                 {activeFilters > 0 && (
                   <span className="rounded-full bg-primary px-1.5 text-[11px] leading-5 text-primary-foreground">
                     {activeFilters}
@@ -138,22 +135,22 @@ export function CatalogView() {
               </SheetTrigger>
               <SheetContent side="left" className="w-[85vw] max-w-sm overflow-y-auto">
                 <SheetHeader>
-                  <SheetTitle>Фільтри</SheetTitle>
+                  <SheetTitle>{t("Фільтри")}</SheetTitle>
                 </SheetHeader>
                 <div className="px-4 pb-6">{filters}</div>
               </SheetContent>
             </Sheet>
 
             <Select
-              items={SORTS}
+              items={sorts}
               value={params.get("sort") ?? "new"}
               onValueChange={(v) => update({ sort: v === "new" ? null : (v as string) })}
             >
-              <SelectTrigger className="h-9 w-full max-w-full min-w-0 sm:w-auto sm:min-w-44" aria-label="Сортування">
+              <SelectTrigger className="h-9 w-full max-w-full min-w-0 sm:w-auto sm:min-w-44" aria-label={t("Сортування")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SORTS.map((s) => (
+                {sorts.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     {s.label}
                   </SelectItem>
@@ -169,17 +166,16 @@ export function CatalogView() {
           ) : results.length === 0 ? (
             <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center">
               <SearchX className="mb-3 size-10 text-muted-foreground" />
-              <h2 className="font-semibold">Нічого не знайшли</h2>
+              <h2 className="font-semibold">{t("Нічого не знайшли")}</h2>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                Спробуйте змінити запит або прибрати частину фільтрів. Або розмістіть оголошення «Куплю» —
-                продавці знайдуть вас самі.
+                {t("Спробуйте змінити запит або прибрати частину фільтрів. Або розмістіть оголошення «Куплю» — продавці знайдуть вас самі.")}
               </p>
               <div className="mt-5 flex gap-2">
                 <Button variant="outline" onClick={() => router.replace(pathname)}>
-                  Скинути все
+                  {t("Скинути все")}
                 </Button>
                 <Button render={<Link href="/sell" />} nativeButton={false}>
-                  Подати оголошення
+                  {t("Подати оголошення")}
                 </Button>
               </div>
             </div>
@@ -194,14 +190,6 @@ export function CatalogView() {
       </div>
     </div>
   );
-}
-
-function plural(n: number) {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return "оголошення";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "оголошення";
-  return "оголошень";
 }
 
 function CategoryChip({
@@ -237,22 +225,29 @@ function Filters({
   params: URLSearchParams;
   update: (patch: Record<string, string | null>) => void;
 }) {
+  const { t, locale } = useI18n();
   const hasAny = ["city", "condition", "min", "max", "ships"].some((k) => params.has(k));
+  const cities = [{ value: "all", label: t("Уся Україна") }, ...CITIES.map((c) => ({ value: c, label: placeName(c, locale) }))];
+  const conditions = [
+    { value: "all", label: t("Будь-який") },
+    { value: "new", label: t("Нове") },
+    { value: "used", label: t("Вживане") },
+  ];
 
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <Label>Місто</Label>
+        <Label>{t("Місто")}</Label>
         <Select
-          items={CITY_ITEMS}
+          items={cities}
           value={params.get("city") ?? "all"}
           onValueChange={(v) => update({ city: v as string })}
         >
-          <SelectTrigger className="h-9 w-full" aria-label="Місто">
+          <SelectTrigger className="h-9 w-full" aria-label={t("Місто")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {CITY_ITEMS.map((c) => (
+            {cities.map((c) => (
               <SelectItem key={c.value} value={c.value}>
                 {c.label}
               </SelectItem>
@@ -262,9 +257,9 @@ function Filters({
       </div>
 
       <div className="space-y-2">
-        <Label>Стан</Label>
+        <Label>{t("Стан")}</Label>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-secondary p-1">
-          {CONDITION_ITEMS.map((c) => {
+          {conditions.map((c) => {
             const active = (params.get("condition") ?? "all") === c.value;
             return (
               <button
@@ -292,7 +287,7 @@ function Filters({
           update({ min: String(fd.get("min") ?? ""), max: String(fd.get("max") ?? "") });
         }}
       >
-        <Label htmlFor="price-min">Ціна, ₴</Label>
+        <Label htmlFor="price-min">{t("Ціна, ₴")}</Label>
         <div className="flex items-center gap-2">
           <Input
             id="price-min"
@@ -300,7 +295,7 @@ function Filters({
             type="number"
             inputMode="numeric"
             min={0}
-            placeholder="від"
+            placeholder={t("від")}
             defaultValue={params.get("min") ?? ""}
             className="h-9"
           />
@@ -310,14 +305,14 @@ function Filters({
             type="number"
             inputMode="numeric"
             min={0}
-            placeholder="до"
-            aria-label="Ціна до"
+            placeholder={t("до")}
+            aria-label={t("Ціна до")}
             defaultValue={params.get("max") ?? ""}
             className="h-9"
           />
         </div>
         <Button type="submit" variant="secondary" className="h-8 w-full">
-          Застосувати ціну
+          {t("Застосувати ціну")}
         </Button>
       </form>
 
@@ -328,7 +323,7 @@ function Filters({
           onChange={(e) => update({ ships: e.target.checked ? "1" : null })}
           className="size-4 accent-primary"
         />
-        Лише з доставкою
+        {t("Лише з доставкою")}
       </label>
 
       {hasAny && (
@@ -338,7 +333,7 @@ function Filters({
           onClick={() => update({ city: null, condition: null, min: null, max: null, ships: null })}
         >
           <X className="size-4" />
-          Скинути фільтри
+          {t("Скинути фільтри")}
         </Button>
       )}
     </div>

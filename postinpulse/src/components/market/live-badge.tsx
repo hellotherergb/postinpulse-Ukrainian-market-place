@@ -1,18 +1,12 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
 import { useMarket } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-function plural(n: number) {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return "оголошення";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "оголошення";
-  return "оголошень";
-}
-
 export function LiveBadge({ className }: { className?: string }) {
   const { ready, status, listings } = useMarket();
+  const { t } = useI18n();
   const offline = ready && status === "offline";
 
   return (
@@ -30,10 +24,10 @@ export function LiveBadge({ className }: { className?: string }) {
         <span className={cn("relative inline-flex size-2 rounded-full", offline ? "bg-amber-500" : "bg-emerald-500")} />
       </span>
       {!ready
-        ? "Завантажуємо оголошення…"
+        ? t("Завантажуємо оголошення…")
         : offline
-          ? "Немає зʼєднання — оновимо, щойно повернеться мережа"
-          : `${listings.length} ${plural(listings.length)} з усієї України · оновлюється наживо`}
+          ? t("Немає зʼєднання — оновимо, щойно повернеться мережа")
+          : t("{n} оголошення з усієї України · оновлюється наживо", { n: listings.length })}
     </p>
   );
 }

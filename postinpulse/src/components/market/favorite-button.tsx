@@ -1,18 +1,20 @@
 "use client";
 
 import { Heart } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useMarket } from "@/lib/store";
 
 export function FavoriteButton({ id, className }: { id: string; className?: string }) {
   const { isFavorite, toggleFavorite, ready } = useMarket();
+  const { t } = useI18n();
   const active = ready && isFavorite(id);
 
   return (
     <button
       type="button"
       aria-pressed={active}
-      aria-label={active ? "Прибрати з обраного" : "Додати в обране"}
+      aria-label={active ? t("Прибрати з обраного") : t("Додати в обране")}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

@@ -95,15 +95,19 @@ export function rankDeals<T extends Rankable>(
       const score = (taste > 2 ? personal + fresh * 0.35 : explore) + seenPenalty + (item.mine ? -6 : 0) + jitter;
 
       let reason = "Популярне серед покупців";
+      let why: { kind: "popular" | "category" | "city" | "fresh"; category?: string; city?: string } = { kind: "popular" };
       if (categoryScore > 2 && item.category === bestCategory) {
         reason = `Бо вам заходить ${categoryById(item.category as CategoryId).label.toLowerCase()}`;
+        why = { kind: "category", category: item.category };
       } else if ((city.get(item.city) ?? 0) > 3) {
         reason = `Ви часто дивитесь ${item.city}`;
+        why = { kind: "city", city: item.city };
       } else if (ageHours < 30) {
         reason = "Свіже оголошення";
+        why = { kind: "fresh" };
       }
 
-      return { item, score, reason };
+      return { item, score, reason, why };
     })
     .sort((a, b) => b.score - a.score);
 }

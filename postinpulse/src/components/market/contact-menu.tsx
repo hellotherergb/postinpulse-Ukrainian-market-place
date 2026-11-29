@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { contactChannels, formatPhone } from "@/lib/contact";
+import { useI18n } from "@/lib/i18n";
 import type { Listing } from "@/lib/market";
 import { cn } from "@/lib/utils";
 
@@ -29,20 +30,21 @@ export function ContactMenu({
   feed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const { t, locale } = useI18n();
   const origin = useSyncExternalStore(
     () => () => {},
     () => location.origin,
     () => "https://postinpulse.com",
   );
   const number = formatPhone(listing.seller.phone);
-  const channels = contactChannels(listing, origin);
+  const channels = contactChannels(listing, origin, locale);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(number);
-      toast.success("Номер скопійовано");
+      toast.success(t("Номер скопійовано"));
     } catch {
-      toast.warning("Не вдалося скопіювати номер");
+      toast.warning(t("Не вдалося скопіювати номер"));
     }
   }
 
@@ -58,11 +60,11 @@ export function ContactMenu({
         }
       >
         <Phone className={feed ? "size-7" : "size-4"} />
-        {feed ? <span className="text-[11px] font-semibold">Звʼязок</span> : label}
+        {feed ? <span className="text-[11px] font-semibold">{t("Звʼязок")}</span> : label}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="break-words pr-8">Звʼязатися з {listing.seller.name}</DialogTitle>
+          <DialogTitle className="break-words pr-8">{t("Звʼязатися з {name}", { name: listing.seller.name })}</DialogTitle>
           <DialogDescription className="line-clamp-2 break-words">{listing.title}</DialogDescription>
         </DialogHeader>
         <p className="text-center text-2xl font-bold tracking-tight break-all">{number}</p>
@@ -79,8 +81,8 @@ export function ContactMenu({
                     <Icon className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold break-words">{channel.label}</span>
-                    <span className="block text-sm break-words text-muted-foreground">{channel.hint}</span>
+                    <span className="block font-semibold break-words">{t(channel.label)}</span>
+                    <span className="block text-sm break-words text-muted-foreground">{t(channel.hint)}</span>
                   </span>
                 </a>
               </li>
@@ -93,7 +95,7 @@ export function ContactMenu({
           className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-lg border text-sm font-medium hover:bg-secondary")}
         >
           <Copy className="size-4" />
-          Скопіювати номер
+          {t("Скопіювати номер")}
         </button>
       </DialogContent>
     </Dialog>

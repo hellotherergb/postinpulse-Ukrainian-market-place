@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export function SearchBar({
@@ -17,6 +18,7 @@ export function SearchBar({
   className?: string;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [q, setQ] = useState(defaultValue);
   const lg = size === "lg";
 
@@ -41,13 +43,13 @@ export function SearchBar({
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Що шукаєте?"
-          aria-label="Пошук оголошень"
+          placeholder={t("Що шукаєте?")}
+          aria-label={t("Пошук оголошень")}
           className={cn("bg-background", lg ? "h-12 pl-10 text-base" : "h-9 pl-9")}
         />
       </div>
       <Button type="submit" className={lg ? "h-12 px-6 text-base" : "h-9"}>
-        Знайти
+        {t("Знайти")}
       </Button>
     </form>
   );
