@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev -p 4317",
     "build": "next build",
-   "start": "node_modules/next/dist/bin/next start -p 4317",
+   "start": "node_modules/next/dist/bin/next start -p $PORT",
+   
     "lint": "eslint"
   },
   "dependencies": {
