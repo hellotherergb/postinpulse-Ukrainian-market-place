@@ -99,76 +99,136 @@ function postgresStore(url: string): ListingStore {
   };
 }
 
-// Local fallback for development and single-server hosting. On serverless hosts the
-// filesystem is ephemeral, so production deployments should set DATABASE_URL.
+// Local fallback for development and single-server hosting (including Azure
+// without Postgres). Each new listing is its own file so saving photos does not
+// rewrite every other listing into one giant JSON string.
 function fileStore(): ListingStore {
   const dir = process.env.VERCEL ? "/tmp/postinpulse" : path.join(process.cwd(), ".data");
-  const file = path.join(dir, "listings.json");
-  let cache: StoredListing[] | undefined;
+  const legacyFile = path.join(dir, "listings.json");
+  const perDir = path.join(dir, "listings");
+  let legacyCache: StoredListing[] | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
-  async function read() {
-    if (cache) return cache;
-    try {
-      const parsed = JSON.parse(await fs.readFile(file, "utf8"));
-      cache = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      cache = [];
-    }
-    return cache;
+  function listingPath(id: string) {
+    if (!/^[a-z0-9-]{1,80}$/.test(id)) return null;
+    return path.join(perDir, `${id}.json`);
   }
 
-  function write(mutate: (items: StoredListing[]) => StoredListing[]) {
+  async function readLegacy(): Promise<StoredListing[]> {
+    if (legacyCache) return legacyCache;
+    try {
+      const parsed = JSON.parse(await fs.readFile(legacyFile, "utf8"));
+      legacyCache = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      legacyCache = [];
+    }
+    return legacyCache;
+  }
+
+  function writeLegacy(mutate: (items: StoredListing[]) => StoredListing[]) {
     const run = queue.then(async () => {
-      const next = mutate(await read());
-      cache = next;
+      const next = mutate(await readLegacy());
+      legacyCache = next;
       await fs.mkdir(dir, { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
+      const tmp = `${legacyFile}.${process.pid}.tmp`;
       await fs.writeFile(tmp, JSON.stringify(next));
-      await fs.rename(tmp, file);
+      await fs.rename(tmp, legacyFile);
     });
     queue = run.catch(() => {});
     return run;
   }
 
+  async function readOne(id: string): Promise<StoredListing | undefined> {
+    const file = listingPath(id);
+    if (!file) return undefined;
+    try {
+      const parsed = JSON.parse(await fs.readFile(file, "utf8")) as StoredListing;
+      if (!parsed || typeof parsed.id !== "string") return undefined;
+      return parsed;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function writeOne(listing: StoredListing) {
+    const file = listingPath(listing.id);
+    if (!file) throw new Error("bad listing id");
+    await fs.mkdir(perDir, { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(listing));
+    await fs.rename(tmp, file);
+  }
+
+  async function deleteOne(id: string) {
+    const file = listingPath(id);
+    if (file) await fs.rm(file, { force: true });
+  }
+
+  function summarize(l: StoredListing): ListingSummary {
+    return { ...l, images: [], imageCount: l.images.length };
+  }
+
   return {
-    all: async () =>
-      [...(await read())]
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .map((l) => ({ ...l, images: [], imageCount: l.images.length })),
-    get: async (id) => (await read()).find((l) => l.id === id),
-    create: (listing) => write((items) => [listing, ...items]),
+    async all() {
+      const byId = new Map<string, StoredListing>();
+      for (const item of await readLegacy()) byId.set(item.id, item);
+      let names: string[] = [];
+      try {
+        names = await fs.readdir(perDir);
+      } catch {
+        names = [];
+      }
+      for (const name of names) {
+        if (!name.endsWith(".json") || name.includes(".tmp")) continue;
+        const item = await readOne(name.slice(0, -".json".length));
+        if (item) byId.set(item.id, item);
+      }
+      return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt).map(summarize);
+    },
+    async get(id) {
+      return (await readOne(id)) ?? (await readLegacy()).find((l) => l.id === id);
+    },
+    create: (listing) => writeOne(listing),
     async remove(id, ownerHash) {
-      let removed = false;
-      await write((items) =>
-        items.filter((l) => {
-          const match = l.id === id && l.ownerHash === ownerHash;
-          if (match) removed = true;
-          return !match;
-        }),
-      );
-      return removed;
+      const current = (await readOne(id)) ?? (await readLegacy()).find((l) => l.id === id);
+      if (!current || current.ownerHash !== ownerHash) return false;
+      await deleteOne(id);
+      if ((await readLegacy()).some((l) => l.id === id)) {
+        await writeLegacy((items) => items.filter((l) => l.id !== id));
+      }
+      return true;
     },
     async removeAny(id) {
-      let removed = false;
-      await write((items) =>
-        items.filter((l) => {
-          if (l.id === id) removed = true;
-          return l.id !== id;
-        }),
-      );
-      return removed;
+      const current = (await readOne(id)) ?? (await readLegacy()).find((l) => l.id === id);
+      if (!current) return false;
+      await deleteOne(id);
+      if ((await readLegacy()).some((l) => l.id === id)) {
+        await writeLegacy((items) => items.filter((l) => l.id !== id));
+      }
+      return true;
     },
-    removeIds: (ids) => {
+    async removeIds(ids) {
       const drop = new Set(ids);
-      return write((items) => items.filter((l) => !drop.has(l.id))).then(() => undefined);
+      for (const id of drop) await deleteOne(id);
+      if ((await readLegacy()).some((l) => drop.has(l.id))) {
+        await writeLegacy((items) => items.filter((l) => !drop.has(l.id)));
+      }
     },
-    addView: (id) => write((items) => items.map((l) => (l.id === id ? { ...l, views: l.views + 1 } : l))),
+    async addView(id) {
+      const one = await readOne(id);
+      if (one) {
+        await writeOne({ ...one, views: one.views + 1 });
+        return;
+      }
+      if ((await readLegacy()).some((l) => l.id === id)) {
+        await writeLegacy((items) => items.map((l) => (l.id === id ? { ...l, views: l.views + 1 } : l)));
+      }
+    },
   };
 }
 
-const globalStore = globalThis as unknown as { __listingStoreV2?: ListingStore };
-const store = (globalStore.__listingStoreV2 ??= process.env.DATABASE_URL
+const globalStore = globalThis as unknown as { __listingStoreV3?: ListingStore };
+const store = (globalStore.__listingStoreV3 ??= process.env.DATABASE_URL
   ? postgresStore(process.env.DATABASE_URL)
   : fileStore());
 

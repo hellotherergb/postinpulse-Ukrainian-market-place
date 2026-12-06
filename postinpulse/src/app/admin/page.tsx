@@ -1,39 +1,121 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth";
 import { placeName, useI18n } from "@/lib/i18n";
 import { formatPrice } from "@/lib/market";
 import { useMarket } from "@/lib/store";
 
+function AdminSignIn() {
+  const { login } = useAuth();
+  const { t } = useI18n();
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [configured, setConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/admin")
+      .then((res) => res.json())
+      .then((data: { configured?: boolean }) => {
+        if (active) setConfigured(data.configured === true);
+      })
+      .catch(() => {
+        if (active) setConfigured(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setPending(true);
+    try {
+      await login({ phone, password });
+    } catch (err) {
+      setPending(false);
+      setError(err instanceof Error ? t(err.message) : t("Щось пішло не так"));
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md px-4 py-16">
+      <h1 className="text-2xl font-bold tracking-tight">{t("Вхід для адміністратора")}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("Номер і пароль адміністратора. Їх задають у Azure як ADMIN_PHONE і ADMIN_PASSWORD, не в GitHub.")}
+      </p>
+      {configured === false && (
+        <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+          {t("На сервері ще не задані ADMIN_PHONE і ADMIN_PASSWORD. Додайте їх у параметрах Azure і перезапустіть застосунок.")}
+        </p>
+      )}
+      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <Label htmlFor="admin-phone">{t("Телефон")}</Label>
+          <Input
+            id="admin-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="username"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+380 67 000 00 01"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="admin-password">{t("Пароль")}</Label>
+          <Input
+            id="admin-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" disabled={pending} className="h-11 w-full">
+          {pending ? t("Зачекайте…") : t("Увійти в адмін-панель")}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
 export default function AdminPage() {
-  const { user, ready: authReady } = useAuth();
+  const { user, ready: authReady, logout } = useAuth();
   const { listings, ready, removeListing } = useMarket();
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
 
   if (!authReady || !ready) return <div className="mx-auto h-40 max-w-3xl animate-pulse px-4 py-10" />;
 
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-20 text-center">
-        <h1 className="text-2xl font-bold">{t("Потрібен вхід")}</h1>
-        <Button render={<Link href="/login?next=/admin" />} nativeButton={false} className="mt-6">
-          {t("Увійти")}
-        </Button>
-      </div>
-    );
-  }
+  if (!user) return <AdminSignIn />;
 
   if (!user.admin) {
     return (
-      <div className="mx-auto max-w-md px-4 py-20 text-center">
+      <div className="mx-auto max-w-md px-4 py-10 text-center">
         <h1 className="text-2xl font-bold">{t("Це панель адміністратора")}</h1>
         <p className="mt-2 text-muted-foreground">{t("Цей акаунт не має доступу. Увійдіть номером адміністратора.")}</p>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => {
+            void logout();
+          }}
+        >
+          {t("Вийти")}
+        </Button>
+        <AdminSignIn />
       </div>
     );
   }

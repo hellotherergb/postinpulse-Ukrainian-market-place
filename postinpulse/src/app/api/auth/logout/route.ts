@@ -1,4 +1,4 @@
-import { clearSessionCookie, logoutAccount, readCookie, SESSION_COOKIE } from "@/lib/server/accounts";
+import { applySessionCookie, logoutAccount, readCookie, SESSION_COOKIE } from "@/lib/server/accounts";
 import { json } from "@/lib/server/owner";
 
 export async function POST(request: Request) {
@@ -7,13 +7,8 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("POST /api/auth/logout failed", err);
   }
-  return new Response(JSON.stringify({ ok: true }), {
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-      "Set-Cookie": clearSessionCookie(),
-    },
-  });
+  await applySessionCookie(null);
+  return json({ ok: true });
 }
 
 export const GET = () => json({ error: "Метод не підтримується" }, { status: 405 });

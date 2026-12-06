@@ -60,45 +60,81 @@ function withTimeout<T>(promise: Promise<T>, ms: number) {
   });
 }
 
+const MAX_EDGE = 960;
+const MAX_DATA_URL = 100_000;
+
 function jpegUnder(canvas: HTMLCanvasElement, limit: number) {
   let quality = 0.72;
   let url = canvas.toDataURL("image/jpeg", quality);
-  while (url.length > limit && quality > 0.42) {
-    quality -= 0.1;
+  while (url.length > limit && quality > 0.4) {
+    quality -= 0.08;
     url = canvas.toDataURL("image/jpeg", quality);
   }
   return url;
 }
 
-// Phone photos are huge. Shrink them before upload so the request stays under the host limit.
-async function downscale(file: File): Promise<string> {
-  let source: ImageBitmap | HTMLImageElement;
-  try {
-    source = await withTimeout(createImageBitmap(file, { imageOrientation: "from-image" }), 8000);
-  } catch {
-    source = await withTimeout(loadImage(file), 8000);
+function isHeic(file: File) {
+  return /heic|heif/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+}
+
+function sourceSize(source: ImageBitmap | HTMLImageElement) {
+  if ("naturalWidth" in source && source.naturalWidth > 0) {
+    return { width: source.naturalWidth, height: source.naturalHeight };
   }
-  const longest = Math.max(source.width, source.height);
-  const scale = Math.min(1, 960 / longest);
+  return { width: source.width, height: source.height };
+}
+
+function paint(source: ImageBitmap | HTMLImageElement) {
+  const { width, height } = sourceSize(source);
+  const longest = Math.max(width, height, 1);
+  const scale = Math.min(1, MAX_EDGE / longest);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(source.width * scale));
-  canvas.height = Math.max(1, Math.round(source.height * scale));
-  const ctx = canvas.getContext("2d");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("no canvas");
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  if ("close" in source) source.close();
-  let url = jpegUnder(canvas, 180_000);
-  if (url.length > 220_000) {
-    const smaller = document.createElement("canvas");
-    smaller.width = Math.max(1, Math.round(canvas.width * 0.6));
-    smaller.height = Math.max(1, Math.round(canvas.height * 0.6));
-    const next = smaller.getContext("2d");
-    if (!next) throw new Error("no canvas");
-    next.drawImage(canvas, 0, 0, smaller.width, smaller.height);
-    url = jpegUnder(smaller, 180_000);
+  return canvas;
+}
+
+// Decode toward the size we will upload. A full-resolution phone photo, especially
+// several at once, can run the tab out of memory and kill the page before publish.
+async function downscale(file: File): Promise<string> {
+  if (file.size > 20 * 1024 * 1024) throw new Error("too big");
+  const huge = file.size > 1_500_000 || isHeic(file);
+  let source: ImageBitmap | HTMLImageElement | null = null;
+  if (typeof createImageBitmap === "function") {
+    try {
+      source = await withTimeout(
+        createImageBitmap(file, { resizeWidth: MAX_EDGE, resizeQuality: "medium" }),
+        12000,
+      );
+    } catch {
+      source = null;
+    }
   }
-  if (url.length > 220_000) throw new Error("too big");
-  return url;
+  if (!source) {
+    if (huge) throw new Error("decode failed");
+    source = await withTimeout(loadImage(file), 8000);
+  }
+  try {
+    let canvas = paint(source);
+    let url = jpegUnder(canvas, MAX_DATA_URL);
+    if (url.length > 130_000) {
+      const smaller = document.createElement("canvas");
+      smaller.width = Math.max(1, Math.round(canvas.width * 0.65));
+      smaller.height = Math.max(1, Math.round(canvas.height * 0.65));
+      const next = smaller.getContext("2d", { alpha: false });
+      if (!next) throw new Error("no canvas");
+      next.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+      canvas = smaller;
+      url = jpegUnder(canvas, MAX_DATA_URL);
+    }
+    if (!url.startsWith("data:image/jpeg") || url.length > 140_000) throw new Error("too big");
+    return url;
+  } finally {
+    if ("close" in source) source.close();
+  }
 }
 
 
@@ -135,21 +171,38 @@ export function SellForm({
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
-    setUploading(true);
     const room = MAX_PHOTOS - images.length;
     const picked = Array.from(files)
       .filter((f) => f.type.startsWith("image/") || IMAGE_EXT.test(f.name))
       .slice(0, room);
-    const results = await Promise.allSettled(picked.map((f) => downscale(f)));
-    const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    setImages((prev) => [...prev, ...urls].slice(0, MAX_PHOTOS));
-    if (urls.length < picked.length) {
+    if (!picked.length) {
       toast.info(t("Частину фото не вдалося відкрити"), {
         description: t("Додайте їх у форматі JPG або PNG."),
       });
+      if (fileRef.current) fileRef.current.value = "";
+      return;
     }
-    setUploading(false);
-    if (fileRef.current) fileRef.current.value = "";
+    setUploading(true);
+    const urls: string[] = [];
+    let failed = 0;
+    try {
+      for (const file of picked) {
+        try {
+          urls.push(await downscale(file));
+        } catch {
+          failed += 1;
+        }
+      }
+      if (urls.length) setImages((prev) => [...prev, ...urls].slice(0, MAX_PHOTOS));
+      if (failed) {
+        toast.info(t("Частину фото не вдалося відкрити"), {
+          description: t("Додайте їх у форматі JPG або PNG."),
+        });
+      }
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   }
 
   function clearError(field: string) {

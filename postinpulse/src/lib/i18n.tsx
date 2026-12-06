@@ -317,7 +317,15 @@ const EN: Record<string, string> = {
   "Оберіть хоча б один спосіб": "Choose at least one option",
   "Вкажіть номер, щоб покупці могли зателефонувати": "Enter a number so buyers can call you",
   "Частину фото не вдалося відкрити": "Some photos could not be opened",
-  "Додайте їх у форматі JPG або PNG.": "Add them as JPG or PNG.",
+  "Додайте їх у форматі JPG або PNG.": "Add them as JPG or PNG. iPhone HEIC photos need to be saved as JPG first.",
+  "Фото занадто великі. Залиште менше знімків.": "The photos are too large. Use fewer of them.",
+  "Завеликий або пошкоджений запит": "The request was too large or damaged.",
+  "Вхід для адміністратора": "Administrator sign-in",
+  "Номер і пароль адміністратора. Їх задають у Azure як ADMIN_PHONE і ADMIN_PASSWORD, не в GitHub.":
+    "The operator phone and password. Set them in Azure as ADMIN_PHONE and ADMIN_PASSWORD, not in GitHub.",
+  "На сервері ще не задані ADMIN_PHONE і ADMIN_PASSWORD. Додайте їх у параметрах Azure і перезапустіть застосунок.":
+    "ADMIN_PHONE and ADMIN_PASSWORD are not set on the server yet. Add them in Azure application settings and restart the app.",
+  "Увійти в адмін-панель": "Sign in to the admin panel",
   "Назва вашого товару": "Your item’s title",
   "Продавець": "Seller",
   "Оголошення опубліковано": "Listing published",

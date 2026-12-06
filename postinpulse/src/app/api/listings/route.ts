@@ -22,6 +22,11 @@ export async function POST(request: Request) {
   const { user, key: owner } = await viewer(request);
   if (!user || !owner) return json({ error: "Увійдіть, щоб опублікувати оголошення" }, { status: 401 });
 
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > 1_500_000) {
+    return json({ error: "Фото занадто великі. Залиште менше знімків." }, { status: 413 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

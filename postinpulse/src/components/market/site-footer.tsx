@@ -51,6 +51,10 @@ export function SiteFooter() {
           <Link href="/terms" className="underline hover:text-foreground">
             Terms and Conditions
           </Link>
+          {" · "}
+          <Link href="/admin" className="underline hover:text-foreground">
+            {t("Адмін-панель")}
+          </Link>
         </p>
       </div>
     </footer>

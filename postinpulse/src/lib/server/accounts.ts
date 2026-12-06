@@ -74,14 +74,18 @@ export function newSessionToken() {
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export function sessionCookie(token: string) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; Max-Age=${SESSION_MS / 1000}; SameSite=Lax${secure}`;
-}
-
-export function clearSessionCookie() {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+/** Attaches the session to the route response. Route handlers on Azure keep this more reliably than a hand-written Set-Cookie. */
+export async function applySessionCookie(token: string | null) {
+  const { cookies } = await import("next/headers");
+  const jar = await cookies();
+  const secure = process.env.NODE_ENV === "production";
+  jar.set(SESSION_COOKIE, token ?? "", {
+    httpOnly: true,
+    path: "/",
+    maxAge: token ? Math.floor(SESSION_MS / 1000) : 0,
+    sameSite: "lax",
+    secure,
+  });
 }
 
 export function readCookie(request: Request, name: string) {
@@ -427,6 +431,13 @@ const accounts = (globalAccounts.__accountStoreV2 ??= process.env.DATABASE_URL
   : fileAccountStore());
 
 let ensuring: Promise<void> | null = null;
+
+/** True when Azure (or the local env) has a usable operator login. Never exposes the values. */
+export function adminConfigured() {
+  const phone = normalizePhone(process.env.ADMIN_PHONE ?? "");
+  const password = process.env.ADMIN_PASSWORD ?? "";
+  return isValidPhone(phone) && password.length >= 6 && password.length <= 72;
+}
 
 /** Creates or refreshes the operator account from ADMIN_PHONE and ADMIN_PASSWORD. */
 export function ensureAdmin() {

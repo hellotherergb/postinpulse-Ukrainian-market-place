@@ -13,7 +13,9 @@ import {
 import { hashOwner, type StoredListing } from "./store";
 
 const MAX_IMAGES = 6;
-const MAX_IMAGE_CHARS = 700_000;
+// Phone photos are shrunk in the browser before this. A hard cap keeps one
+// oversized data URL from blowing the request or the Azure process.
+const MAX_IMAGE_CHARS = 150_000;
 const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 export type NewListingInput = Pick<
