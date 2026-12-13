@@ -1,4 +1,4 @@
-{
+    "start": "next start -p ${PORT:-4317}",
   "name": "postinpulse",
   "version": "0.1.0",
   "private": true,
