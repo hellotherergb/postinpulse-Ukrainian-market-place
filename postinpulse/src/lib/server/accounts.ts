@@ -112,7 +112,12 @@ interface AccountStore {
   signalsFor(viewerKey: string): Promise<TasteSignal[]>;
   mergeViewer(fromKey: string, toKey: string): Promise<void>;
   upsertAdmin(user: UserRow): Promise<void>;
+  hasAdmin(): Promise<boolean>;
+  /** Makes `user` the admin only while no admin exists. Atomic, so two visitors cannot both win. */
+  claimFirstAdmin(user: UserRow, existingPasswordOk: (stored: UserRow) => Promise<boolean>): Promise<ClaimResult>;
 }
+
+type ClaimResult = { ok: true; user: UserRow } | { ok: false; reason: "taken" | "phone-password" };
 
 function fileAccountStore(): AccountStore {
   const dir = process.env.VERCEL ? "/tmp/postinpulse" : path.join(process.cwd(), ".data");
@@ -231,6 +236,31 @@ function fileAccountStore(): AccountStore {
           existing.name = user.name;
         } else data.users.push({ ...user, role: "admin" });
       });
+    },
+    async hasAdmin() {
+      return (await read()).users.some((u) => u.role === "admin");
+    },
+    async claimFirstAdmin(user, existingPasswordOk) {
+      let result: ClaimResult = { ok: false, reason: "taken" };
+      const current = await read();
+      const existing = current.users.find((u) => u.phone === user.phone);
+      const passwordOk = existing ? await existingPasswordOk(existing) : true;
+      await write((data) => {
+        if (data.users.some((u) => u.role === "admin")) return;
+        const found = data.users.find((u) => u.phone === user.phone);
+        if (found) {
+          if (!passwordOk) {
+            result = { ok: false, reason: "phone-password" };
+            return;
+          }
+          found.role = "admin";
+          result = { ok: true, user: { ...found } };
+        } else {
+          data.users.push(user);
+          result = { ok: true, user };
+        }
+      });
+      return result;
     },
   };
 }
@@ -422,6 +452,32 @@ function postgresAccountStore(url: string): AccountStore {
           name = excluded.name
       `;
     },
+    async hasAdmin() {
+      await init();
+      const [row] = await sql<{ n: number }[]>`select count(*)::int as n from users where role = 'admin'`;
+      return (row?.n ?? 0) > 0;
+    },
+    async claimFirstAdmin(user, existingPasswordOk) {
+      await init();
+      const [existingRow] = await sql<UserSql[]>`select * from users where phone = ${user.phone}`;
+      const passwordOk = existingRow ? await existingPasswordOk(toUser(existingRow)) : true;
+      return sql.begin(async (tx) => {
+        await tx`lock table users in share row exclusive mode`;
+        const [admin] = await tx<{ id: string }[]>`select id from users where role = 'admin' limit 1`;
+        if (admin) return { ok: false, reason: "taken" } as ClaimResult;
+        const [found] = await tx<UserSql[]>`select * from users where phone = ${user.phone}`;
+        if (found) {
+          if (!passwordOk) return { ok: false, reason: "phone-password" } as ClaimResult;
+          await tx`update users set role = 'admin' where id = ${found.id}`;
+          return { ok: true, user: { ...toUser(found), role: "admin" } } as ClaimResult;
+        }
+        await tx`
+          insert into users (id, phone, name, password_hash, created_at, role)
+          values (${user.id}, ${user.phone}, ${user.name}, ${user.passwordHash}, ${user.createdAt}, 'admin')
+        `;
+        return { ok: true, user } as ClaimResult;
+      });
+    },
   };
 }
 
@@ -458,6 +514,39 @@ export function ensureAdmin() {
     console.error("ensureAdmin failed", err);
   });
   return ensuring;
+}
+
+/** The one-time /admin/setup page stays open only until an admin account exists. */
+export async function adminSetupOpen() {
+  await ensureAdmin();
+  return !(await accounts.hasAdmin());
+}
+
+export async function setupFirstAdmin(input: { phone: unknown; password: unknown }) {
+  const phone = normalizePhone(typeof input.phone === "string" ? input.phone : "");
+  const password = typeof input.password === "string" ? input.password : "";
+  if (!isValidPhone(phone)) return { ok: false as const, status: 400, error: "Вкажіть номер телефону" };
+  if (password.length < 6) return { ok: false as const, status: 400, error: "Пароль — щонайменше 6 символів" };
+  if (password.length > 72) return { ok: false as const, status: 400, error: "Пароль занадто довгий" };
+  await ensureAdmin();
+  const result = await accounts.claimFirstAdmin(
+    {
+      id: makeId(),
+      phone,
+      name: "Адмін",
+      role: "admin",
+      passwordHash: await hashPassword(password),
+      createdAt: Date.now(),
+    },
+    (stored) => verifyPassword(password, stored.passwordHash),
+  );
+  if (!result.ok) {
+    return result.reason === "taken"
+      ? { ok: false as const, status: 409, error: "Адміністратора вже створено. Увійдіть на сторінці /admin." }
+      : { ok: false as const, status: 409, error: "Цей номер уже зареєстрований. Вкажіть пароль від цього акаунта." };
+  }
+  const token = await openSession(result.user.id);
+  return { ok: true as const, user: toPublicUser({ ...result.user, role: "admin" }), token };
 }
 
 export function validateNewAccount(input: { name?: unknown; phone?: unknown; password?: unknown }) {
