@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import { Suspense } from "react";
+import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteFooter } from "@/components/market/site-footer";
 import { Logo } from "@/components/market/logo";
@@ -41,6 +42,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="uk" suppressHydrationWarning className={`${manrope.variable} h-full antialiased`}>
+      <head>
+        <Script
+          async
+          strategy="beforeInteractive"
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7180441105005509"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="flex min-h-full min-w-0 flex-col">
         <ThemeProvider>
         <Suspense fallback={null}>
